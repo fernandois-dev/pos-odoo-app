@@ -1,0 +1,33 @@
+name: Pruebas
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - run: uv sync --locked
+      - run: uv run pytest
+      - name: Compilar dos versiones de prueba
+        run: |
+          for v in 0.0.1 0.0.2; do
+            uv run python set_version.py "$v" http://127.0.0.1:8765
+            uv run --with 'pyinstaller==6.22.3' pyinstaller POS_Odoo.spec --noconfirm --distpath "dist/$v"
+          done
+      - name: Comprobar que el .exe no lleva config.json
+        run: |
+          uv run --with 'pyinstaller==6.22.3' pyi-archive_viewer -l dist/0.0.2/POS_Odoo.exe > contenido.txt
+          grep -q pos.ico contenido.txt
+          if grep config.json contenido.txt; then exit 1; fi
+      - name: Actualizar de una version a la otra
+        run: uv run python tests/windows_self_update.py dist/0.0.1/POS_Odoo.exe dist/0.0.2/POS_Odoo.exe 8765

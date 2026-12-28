@@ -1,0 +1,17 @@
+[project]
+name = "pos-odoo"
+version = "0.1.0"
+description = "Sistema de Punto de Venta (POS) de escritorio que se conecta a Odoo via XML-RPC"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pyqt6>=6.8",
+    "python-escpos>=3.0",
+    "pyusb>=1.0",
+    "pywin32>=305",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]

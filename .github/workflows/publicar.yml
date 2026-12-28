@@ -1,0 +1,52 @@
+name: Publicar version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numero de version, mayor al anterior (ej: 1.2.0)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: publicar
+
+jobs:
+  publicar:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - run: uv sync --locked
+      - run: uv run pytest
+      - name: Fijar la version
+        run: uv run python set_version.py "$VERSION" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+      - name: Comprobar que es mayor a la ultima publicada
+        run: |
+          last=$(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' | sed 's/^v//' | sort -V | tail -1)
+          newest=$(printf '%s\n%s\n' "$last" "$VERSION" | sort -V | tail -1)
+          if [ "$VERSION" = "$last" ] || [ "$newest" != "$VERSION" ]; then
+            echo "::error::La version $VERSION debe ser mayor a la ultima publicada, $last"
+            exit 1
+          fi
+      - name: Compilar
+        run: |
+          uv run --with 'pyinstaller==6.22.3' pyinstaller POS_Odoo.spec --noconfirm
+          uv run --with 'pyinstaller==6.22.3' pyi-archive_viewer -l dist/POS_Odoo.exe > contenido.txt
+          grep -q pos.ico contenido.txt
+          if grep config.json contenido.txt; then exit 1; fi
+      - name: Publicar
+        run: |
+          sha=$(sha256sum dist/POS_Odoo.exe | cut -d' ' -f1)
+          printf '{"version": "%s", "sha256": "%s"}\n' "$VERSION" "$sha" > dist/latest.json
+          gh release create "v$VERSION" dist/POS_Odoo.exe dist/latest.json \
+            --target "$GITHUB_SHA" --title "POS Odoo $VERSION" --generate-notes --latest
