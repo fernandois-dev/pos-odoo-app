@@ -234,6 +234,8 @@ class PosApp(QMainWindow):
         self._carts = [Cart(), Cart(), Cart()]
         self._current_cart_idx = 0
         self._products = []
+        # Recien agregado un producto: otro Enter en la busqueda vacia lo edita
+        self._just_added = False
         self._update = None
 
         self.resize(1180, 740)
@@ -297,6 +299,7 @@ class PosApp(QMainWindow):
         self.search_edit.addAction(
             icon("search", C["ink_soft"]), QLineEdit.ActionPosition.LeadingPosition)
         self.search_edit.returnPressed.connect(self._on_search)
+        self.search_edit.installEventFilter(self)
         layout.addWidget(self.search_edit, 1)
         layout.addSpacing(8)
 
@@ -444,16 +447,20 @@ class PosApp(QMainWindow):
             shortcut.activated.connect(handler)
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.KeyPress and watched in (
-                self.products_table, self.cart_table):
-            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-                if watched is self.products_table:
-                    self._on_product_chosen()
-                else:
-                    self._edit_item()
-                return True
-            if self._type_in_search(event):
-                return True
+        if event.type() == QEvent.Type.KeyPress:
+            is_enter = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            if watched is self.search_edit:
+                # Mantener Enter presionado al agregar no debe abrir la edicion
+                return is_enter and event.isAutoRepeat()
+            if watched in (self.products_table, self.cart_table):
+                if is_enter:
+                    if watched is self.products_table:
+                        self._on_product_chosen()
+                    else:
+                        self._edit_item()
+                    return True
+                if self._type_in_search(event):
+                    return True
         return super().eventFilter(watched, event)
 
     def keyPressEvent(self, event):
@@ -568,8 +575,12 @@ class PosApp(QMainWindow):
 
     def _on_search(self):
         query = self.search_edit.text().strip()
+        if not query and self._just_added:
+            self._edit_item()
+            return
         if not self._require_odoo() or not query:
             return
+        self._set_just_added(False)
 
         barcode = self._barcode_from(query)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -615,15 +626,26 @@ class PosApp(QMainWindow):
             table.set_cell(row, 2, str(stock), color=stock_color, bold=bool(stock_color))
         table.scrollToTop()
 
+        self._update_products_hint()
         if products:
-            self.products_hint.setText("Enter o doble clic para agregar")
             self.products_stack.setCurrentWidget(table)
         else:
-            self.products_hint.clear()
             self.products_empty.set_message(
                 f"Sin resultados para «{query}»",
                 "Revisa el código o prueba con otra parte del nombre.")
             self.products_stack.setCurrentWidget(self.products_empty)
+
+    def _set_just_added(self, just_added):
+        self._just_added = just_added
+        self._update_products_hint()
+
+    def _update_products_hint(self):
+        if self._just_added:
+            self.products_hint.setText("Enter otra vez para editar")
+        elif self._products:
+            self.products_hint.setText("Enter o doble clic para agregar")
+        else:
+            self.products_hint.clear()
 
     def _on_product_chosen(self):
         row = self.products_table.selected_row()
@@ -637,6 +659,7 @@ class PosApp(QMainWindow):
         else:
             self.cart.add_item(product)
             self._refresh_cart(self._find_item(product["id"]))
+            self._set_just_added(True)
 
     def _add_merma(self, product):
         """La merma se agrega con cantidad 1 y el precio que ingrese el cajero."""
@@ -651,6 +674,7 @@ class PosApp(QMainWindow):
             self.cart.update_qty(idx, 1)
             self.cart.update_price(idx, dialog.price)
         self._refresh_cart(self._find_item(product["id"]))
+        self._set_just_added(True)
 
     # ── Carrito ──────────────────────────────────────────────────────────────
     def _find_item(self, product_id):
@@ -693,6 +717,7 @@ class PosApp(QMainWindow):
             tab.set_cart(cart)
         self.cart_tabs[self._current_cart_idx].setChecked(True)
         self._update_item_buttons()
+        self._set_just_added(False)
 
     def _update_item_buttons(self):
         row = self.cart_table.selected_row()
