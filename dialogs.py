@@ -166,8 +166,14 @@ class ItemDialog(QDialog):
 
     def _confirm(self):
         if self.qty_edit is not None:
+            text = self.qty_edit.text().strip()
+            if text.isdigit() and len(text) >= 8:
+                # Se escaneo otro producto con esta ventana abierta
+                self._fail(self.qty_edit,
+                           "Eso parece un código de barras. Ingresa la cantidad.")
+                return
             try:
-                qty = round(parse_qty(self.qty_edit.text()), 2)
+                qty = round(parse_qty(text), 2)
             except ValueError:
                 self._fail(self.qty_edit, "Ingresa un número válido, por ejemplo 1 o 2,25.")
                 return
@@ -203,6 +209,7 @@ class HotkeysDialog(QDialog):
         ]),
         ("Productos", [
             ("Enter", "Agregar el producto al carrito"),
+            ("Enter otra vez", "Editar el producto recién agregado"),
         ]),
         ("Carrito", [
             ("Enter", "Editar cantidad o precio del producto"),

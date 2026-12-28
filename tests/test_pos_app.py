@@ -1,7 +1,8 @@
 """Pruebas de la ventana principal con un Odoo simulado."""
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -119,6 +120,51 @@ def test_choose_from_results_with_arrows(window):
     press(Qt.Key.Key_Return)
     assert cart_contents(window) == [("Café en grano", 1, 1680.67)]
     assert window.search_edit.hasFocus()
+
+
+def test_second_enter_edits_product_chosen_with_arrows(window, monkeypatch):
+    type_keys("taza")
+    type_keys("caf")
+    press(Qt.Key.Key_Down)
+    press(Qt.Key.Key_Return)
+    fill_dialog(monkeypatch, qty="0,7")
+    press(Qt.Key.Key_Return)
+    assert cart_contents(window) == [("Taza", 1, 2990.0), ("Café en grano", 0.7, 1680.67)]
+    assert window.search_edit.hasFocus()
+
+
+def test_second_enter_edits_scanned_product(window, monkeypatch):
+    type_keys(COFFEE["barcode"])
+    fill_dialog(monkeypatch, qty="0.7")
+    press(Qt.Key.Key_Enter)
+    assert cart_contents(window) == [("Café molido", 0.7, 4990.0)]
+
+
+def test_enter_does_not_edit_when_product_was_not_just_added(window, monkeypatch):
+    monkeypatch.setattr(dialogs.ItemDialog, "exec", lambda _d: pytest.fail("no debe editar"))
+    press(Qt.Key.Key_Return)
+    # Escanear seguido, aunque sea el mismo producto
+    for item in (COFFEE, COFFEE, MUG):
+        type_keys(item["barcode"])
+    # Enter mantenido
+    QApplication.sendEvent(window.search_edit, QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier, "\r", True))
+    # Una busqueda sin resultados no debe editar el producto anterior
+    type_keys("zzz")
+    press(Qt.Key.Key_Return)
+    type_keys("taza")
+    press(Qt.Key.Key_F8)
+    press(Qt.Key.Key_Return)
+    press(Qt.Key.Key_F7)
+    assert [i[1] for i in cart_contents(window)] == [2, 2]
+
+
+def test_barcode_scanned_as_quantity_is_rejected(window):
+    dialog = dialogs.ItemDialog(window, "Taza", 2990.0, qty=1)
+    dialog.qty_edit.setText(COFFEE["barcode"])
+    dialog._confirm()
+    assert not dialog.result() and dialog.qty == 1
+    assert "código de barras" in dialog.error_label.text()
 
 
 def test_scanning_with_results_open_adds_the_scanned_product(window):
