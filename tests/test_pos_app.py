@@ -34,10 +34,10 @@ class FakeOdoo:
     def search_by_barcode(self, barcode):
         return [p for p in PRODUCTS if p["barcode"] == barcode]
 
-    def create_sale_order(self, partner_id, lines, ref):
+    def create_sale_order(self, partner_id, lines):
         if self.fail:
             raise ConnectionError("sin red")
-        self.orders.append((partner_id, lines, ref))
+        self.orders.append((partner_id, lines))
         return {"id": 1, "name": "S00001"}
 
 
@@ -186,8 +186,8 @@ def test_ctrl_enter_with_results_open_does_not_add_product(window, tickets, key)
     type_keys("taza")
     type_keys("caf")
     press(key, Qt.KeyboardModifier.ControlModifier)
-    (partner, lines, ref), = window.odoo.orders
-    assert (partner, ref) == (8, "CAJA-9")
+    (partner, lines), = window.odoo.orders
+    assert partner == 8
     assert [(line["product_id"], line["product_uom_qty"]) for line in lines] == [(3, 1)]
     assert tickets[0]["order_name"] == "S00001" and tickets[0]["total"] == 2990.0
     assert not window.cart.items

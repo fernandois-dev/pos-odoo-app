@@ -780,8 +780,7 @@ class PosApp(QMainWindow):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         error = None
         try:
-            order = self.odoo.create_sale_order(
-                self.cliente_id, self.cart.get_lines(), self.caja)
+            order = self.odoo.create_sale_order(self.cliente_id, self.cart.get_lines())
         except Exception as e:
             error = e
         finally:

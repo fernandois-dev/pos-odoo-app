@@ -53,7 +53,7 @@ class OdooClient:
         )
         return products
 
-    def create_sale_order(self, partner_id, lines, client_order_ref):
+    def create_sale_order(self, partner_id, lines):
         order_lines = []
         for line in lines:
             list_price = line.get("list_price", line["price_unit"])
@@ -70,7 +70,6 @@ class OdooClient:
         order_id = self._execute(
             "sale.order", "create", [{
                 "partner_id": partner_id,
-                "client_order_ref": client_order_ref,
                 "order_line": order_lines,
             }]
         )

@@ -34,7 +34,7 @@ Los parametros de conexion se guardan en `config.json`:
 - `odoo_db`: nombre de la base de datos
 - `odoo_user`: usuario de Odoo
 - `odoo_password`: contrasena
-- `caja`: nombre identificador de la caja (ej: `CAJA-1`)
+- `caja`: nombre identificador de la caja (ej: `CAJA-1`). Solo se muestra en la ventana y el ticket; en Odoo la venta se identifica por `odoo_user`
 - `cliente_id`: ID del partner por defecto para los presupuestos
 
 La app arranca sin conexion si los parametros no estan configurados y abre automaticamente el dialogo de configuracion.
